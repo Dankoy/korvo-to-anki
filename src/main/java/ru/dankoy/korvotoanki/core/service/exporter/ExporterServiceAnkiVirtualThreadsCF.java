@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -46,6 +45,9 @@ public class ExporterServiceAnkiVirtualThreadsCF implements ExporterService {
     atomicInteger.set(0);
 
     List<AnkiData> ankiDataList = new CopyOnWriteArrayList<>();
+    List<Vocabulary> successfulVocabularies = new CopyOnWriteArrayList<>();
+    List<Vocabulary> skippedVocabularies = new CopyOnWriteArrayList<>();
+    List<Vocabulary> failedVocabularies = new CopyOnWriteArrayList<>();
 
     List<Vocabulary> vocabulariesFull =
         books.isEmpty()
@@ -55,65 +57,97 @@ public class ExporterServiceAnkiVirtualThreadsCF implements ExporterService {
 
     var virtualThreadsExecutorService = Executors.newVirtualThreadPerTaskExecutor();
 
-    if (!filtered.isEmpty()) {
+    try {
 
-      CompletableFuture<Void> concurrentExportAllOf = null;
+      if (!filtered.isEmpty()) {
 
-      List<CompletableFuture<Optional<AnkiData>>> completableFutures = new ArrayList<>();
+        List<CompletableFuture<Void>> completableFutures = new ArrayList<>();
 
-      for (Vocabulary vocabulary : filtered) {
+        for (Vocabulary vocabulary : filtered) {
 
-        completableFutures.add(
-            CompletableFuture.supplyAsync(
-                    () -> asyncFunc(vocabulary, sourceLanguage, targetLanguage, options),
-                    virtualThreadsExecutorService)
-                .whenCompleteAsync(
-                    (res, ex) -> {
-                      if (ex == null) {
-
-                        res.ifPresent(ankiDataList::add);
+          completableFutures.add(
+              CompletableFuture.supplyAsync(
+                      () -> asyncFunc(vocabulary, sourceLanguage, targetLanguage, options),
+                      virtualThreadsExecutorService)
+                  // handle instead of whenComplete - whenComplete passes the original exception
+                  // through and allOf would still fail fast
+                  .handle(
+                      (res, ex) -> {
+                        if (ex != null) {
+                          // a failed word doesn't abort the export - it is reported and
+                          // left out of the state, so the next run picks it up
+                          log.error("Couldn't export word: {}", vocabulary.word(), ex);
+                          failedVocabularies.add(vocabulary);
+                        } else if (res.isEmpty()) {
+                          skippedVocabularies.add(vocabulary);
+                        } else {
+                          ankiDataList.add(res.get());
+                          successfulVocabularies.add(vocabulary);
+                        }
                         var i = atomicInteger.getAndIncrement();
                         if (i != 0 && i % STEP_SIZE == 0) {
                           log.info("processed - {}", i);
                         }
+                        return null;
+                      }));
+        }
 
-                      } else {
-                        log.error(
-                            "Something went wrong with word: {}\n{}", vocabulary, ex.getMessage());
-                        throw new CompletionException(ex);
-                      }
-                    }));
+        // wait till export is finished
+        CompletableFuture.allOf(
+                completableFutures.toArray(new CompletableFuture[completableFutures.size()]))
+            .join();
+
+        // state is saved only for actually processed words: exported + skipped. Failed words
+        // are not saved, so they are retried on the next run
+        List<Vocabulary> processedVocabularies =
+            new ArrayList<>(successfulVocabularies);
+        processedVocabularies.addAll(skippedVocabularies);
+
+        if (!ankiDataList.isEmpty()) {
+
+          var ioService = ioServiceFileFactory.apply(filesProperties.getExportFileName());
+
+          // prepare cf for printing the template
+          CompletableFuture<String> template =
+              CompletableFuture.supplyAsync(
+                  () -> templateCreatorService.create(ankiDataList), virtualThreadsExecutorService);
+
+          // run all of the futures in parallel
+          CompletableFuture.allOf(
+                  CompletableFuture.runAsync(
+                      () -> ioService.print(template.join()), virtualThreadsExecutorService),
+                  CompletableFuture.runAsync(
+                      () -> sqliteStateService.saveState(processedVocabularies),
+                      virtualThreadsExecutorService))
+              .join();
+
+        } else if (!processedVocabularies.isEmpty()) {
+          // nothing to print but the state still has to be saved
+          sqliteStateService.saveState(processedVocabularies);
+        }
+
+        log.info(
+            "Exported: {}, skipped: {}, failed: {}",
+            successfulVocabularies.size(),
+            skippedVocabularies.size(),
+            failedVocabularies.size());
+        if (!skippedVocabularies.isEmpty()) {
+          log.info(
+              "Skipped words (no data in any source): {}",
+              skippedVocabularies.stream().map(Vocabulary::word).toList());
+        }
+        if (!failedVocabularies.isEmpty()) {
+          log.warn(
+              "Failed words (will be retried on the next run): {}",
+              failedVocabularies.stream().map(Vocabulary::word).toList());
+        }
+
+      } else {
+        log.info("State is the same as database. Export is not necessary.");
       }
 
-      concurrentExportAllOf =
-          CompletableFuture.allOf(
-              completableFutures.toArray(new CompletableFuture[completableFutures.size()]));
-
-      // wait till export is finished
-      concurrentExportAllOf.join();
-
-      var ioService = ioServiceFileFactory.apply(filesProperties.getExportFileName());
-
-      // prepare cf for printing the template
-      CompletableFuture<String> template =
-          CompletableFuture.supplyAsync(
-              () -> templateCreatorService.create(ankiDataList), virtualThreadsExecutorService);
-
-      // run all of the futures in parallel
-      CompletableFuture<Void> printExportAndSaveState =
-          CompletableFuture.allOf(
-              CompletableFuture.runAsync(
-                  () -> ioService.print(template.join()), virtualThreadsExecutorService),
-              CompletableFuture.runAsync(
-                  () -> sqliteStateService.saveState(filtered), virtualThreadsExecutorService));
-
-      // wait till done
-      printExportAndSaveState
-          .whenComplete((e, ex) -> virtualThreadsExecutorService.shutdownNow())
-          .join();
-
-    } else {
-      log.info("State is the same as database. Export is not necessary.");
+    } finally {
+      virtualThreadsExecutorService.shutdownNow();
     }
   }
 
