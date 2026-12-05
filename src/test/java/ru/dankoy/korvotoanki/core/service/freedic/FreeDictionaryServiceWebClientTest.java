@@ -126,13 +126,41 @@ class FreeDictionaryServiceWebClientTest {
             .addHeader("Content-Type", "application/json"));
 
     assertThatThrownBy(() -> freeDictionaryService.define(word, "en"))
-        .isInstanceOf(FreeDictionaryApiException.class);
+        .isInstanceOf(FreeDictionaryApiException.class)
+        .hasMessageContaining("500")
+        .hasMessageContaining("internal");
 
     var req = server.takeRequest();
     assertThat(req.getMethod()).isEqualTo("GET");
     assertThat(req.getPath().substring(1)).isEqualTo("en/" + word);
 
     Mockito.verify(freeDictionaryApiProperties, times(1)).getFreeDictionaryApiUrl();
+  }
+
+  @DisplayName("404 marks exception as not found")
+  @Test
+  void defineNotFoundWordThrowsNotFoundException() throws IOException, InterruptedException {
+
+    var word = "exception_word";
+    given(freeDictionaryApiProperties.getFreeDictionaryApiUrl()).willReturn(mockUrl);
+
+    server.enqueue(
+        new MockResponse()
+            .setBody("{\"error\":\"not found\"}")
+            .setResponseCode(404)
+            .addHeader("Content-Type", "application/json"));
+
+    assertThatThrownBy(() -> freeDictionaryService.define(word, "en"))
+        .isInstanceOfSatisfying(
+            FreeDictionaryApiException.class,
+            ex -> {
+              assertThat(ex.isNotFound()).isTrue();
+              assertThat(ex.getStatus()).isEqualTo(404);
+            });
+
+    var req = server.takeRequest();
+    assertThat(req.getMethod()).isEqualTo("GET");
+    assertThat(req.getPath().substring(1)).isEqualTo("en/" + word);
   }
 
   @DisplayName("definition read timeout")

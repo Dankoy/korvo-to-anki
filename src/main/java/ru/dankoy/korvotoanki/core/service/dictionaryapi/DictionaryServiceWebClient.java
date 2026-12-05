@@ -25,6 +25,8 @@ import ru.dankoy.korvotoanki.core.exceptions.TooManyRequestsException;
 @Service
 public class DictionaryServiceWebClient implements DictionaryService {
 
+  private static final int MAX_ERROR_BODY_LENGTH = 200;
+
   private final WebClient webClient;
 
   private final DictionaryApiProperties dictionaryApiProperties;
@@ -60,7 +62,18 @@ public class DictionaryServiceWebClient implements DictionaryService {
   private Mono<? extends Throwable> handleAnyResponseError(ClientResponse clientResponse) {
     return clientResponse
         .bodyToMono(String.class)
-        .flatMap(body -> Mono.error(new DictionaryApiException(body)));
+        .defaultIfEmpty("")
+        .flatMap(
+            body ->
+                Mono.error(
+                    new DictionaryApiException(
+                        clientResponse.statusCode(), abbreviate(body))));
+  }
+
+  private static String abbreviate(String body) {
+    return body.length() <= MAX_ERROR_BODY_LENGTH
+        ? body
+        : body.substring(0, MAX_ERROR_BODY_LENGTH) + "...";
   }
 
   // public List<Word> fallback(String word, Exception ex) {

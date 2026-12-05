@@ -109,7 +109,12 @@ class DictionaryServiceWebClientTest {
             .addHeader("Content-Type", "application/json"));
 
     assertThatThrownBy(() -> dictionaryService.define(word))
-        .isInstanceOf(DictionaryApiException.class);
+        .isInstanceOfSatisfying(
+            DictionaryApiException.class,
+            ex -> {
+              assertThat(ex.isNotFound()).isTrue();
+              assertThat(ex.getStatus()).isEqualTo(404);
+            });
 
     var req = server.takeRequest();
     assertThat(req.getMethod()).isEqualTo("GET");
