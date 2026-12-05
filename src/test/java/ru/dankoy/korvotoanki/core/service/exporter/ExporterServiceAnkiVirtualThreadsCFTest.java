@@ -249,9 +249,13 @@ class ExporterServiceAnkiVirtualThreadsCFTest {
 
     var ankiData = getOneFromGoogleTranslate(successfulVocabulary, getOneGt());
 
-    given(ankiConverterService.convert(eq(failedVocabulary), eq(sourceLanguage), eq(targetLanguage), eq(options)))
+    given(
+            ankiConverterService.convert(
+                eq(failedVocabulary), eq(sourceLanguage), eq(targetLanguage), eq(options)))
         .willThrow(new RuntimeException("google is throttling"));
-    given(ankiConverterService.convert(eq(successfulVocabulary), eq(sourceLanguage), eq(targetLanguage), eq(options)))
+    given(
+            ankiConverterService.convert(
+                eq(successfulVocabulary), eq(sourceLanguage), eq(targetLanguage), eq(options)))
         .willReturn(Optional.of(ankiData));
     given(vocabularyService.getAll()).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(vocabularies);

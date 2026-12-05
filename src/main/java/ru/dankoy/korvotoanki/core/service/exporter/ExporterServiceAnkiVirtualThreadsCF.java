@@ -99,8 +99,7 @@ public class ExporterServiceAnkiVirtualThreadsCF implements ExporterService {
 
         // state is saved only for actually processed words: exported + skipped. Failed words
         // are not saved, so they are retried on the next run
-        List<Vocabulary> processedVocabularies =
-            new ArrayList<>(successfulVocabularies);
+        List<Vocabulary> processedVocabularies = new ArrayList<>(successfulVocabularies);
         processedVocabularies.addAll(skippedVocabularies);
 
         if (!ankiDataList.isEmpty()) {

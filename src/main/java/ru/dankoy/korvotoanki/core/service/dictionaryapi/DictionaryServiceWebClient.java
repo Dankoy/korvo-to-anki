@@ -66,8 +66,7 @@ public class DictionaryServiceWebClient implements DictionaryService {
         .flatMap(
             body ->
                 Mono.error(
-                    new DictionaryApiException(
-                        clientResponse.statusCode(), abbreviate(body))));
+                    new DictionaryApiException(clientResponse.statusCode(), abbreviate(body))));
   }
 
   private static String abbreviate(String body) {

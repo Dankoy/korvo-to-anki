@@ -127,8 +127,7 @@ public class AnkiConverterServiceImpl implements AnkiConverterService {
     var noDictionaryApiData =
         daResult == null
             || daResult.stream()
-                .allMatch(
-                    w -> w == null || w.getMeanings() == null || w.getMeanings().isEmpty());
+                .allMatch(w -> w == null || w.getMeanings() == null || w.getMeanings().isEmpty());
     var noFreeDictionaryData =
         fdResult == null || fdResult.getEntries() == null || fdResult.getEntries().isEmpty();
     return noTranslation && noDictionaryApiData && noFreeDictionaryData;

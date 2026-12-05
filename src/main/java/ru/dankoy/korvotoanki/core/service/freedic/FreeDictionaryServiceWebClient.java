@@ -70,8 +70,7 @@ public class FreeDictionaryServiceWebClient implements FreeDictionaryService {
         .flatMap(
             body ->
                 Mono.error(
-                    new FreeDictionaryApiException(
-                        clientResponse.statusCode(), abbreviate(body))));
+                    new FreeDictionaryApiException(clientResponse.statusCode(), abbreviate(body))));
   }
 
   private static String abbreviate(String body) {

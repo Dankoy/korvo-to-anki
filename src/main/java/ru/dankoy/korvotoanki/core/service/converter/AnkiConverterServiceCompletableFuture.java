@@ -24,7 +24,6 @@ import ru.dankoy.korvotoanki.core.domain.freedic.FreeDictionaryWord;
 import ru.dankoy.korvotoanki.core.domain.googletranslation.GoogleTranslation;
 import ru.dankoy.korvotoanki.core.exceptions.DictionaryApiException;
 import ru.dankoy.korvotoanki.core.exceptions.FreeDictionaryApiException;
-import ru.dankoy.korvotoanki.core.exceptions.GoogleTranslatorException;
 import ru.dankoy.korvotoanki.core.fabric.anki.AnkiDataFabric;
 import ru.dankoy.korvotoanki.core.service.dictionaryapi.DictionaryService;
 import ru.dankoy.korvotoanki.core.service.freedic.FreeDictionaryService;
@@ -84,8 +83,7 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
                   }
                   var cause = ex.getCause();
                   if (cause instanceof DictionaryApiException dae && dae.isNotFound()) {
-                    log.info(
-                        "Word '{}' is not found in dictionaryapi.dev", vocabulary.word());
+                    log.info("Word '{}' is not found in dictionaryapi.dev", vocabulary.word());
                     return Collections.singletonList(Word.emptyWord());
                   }
                   if (cause instanceof DictionaryApiException
@@ -116,8 +114,7 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
                     log.error(
                         String.format(
                             "Couldn't translate '%s' from %s to %s - %s",
-                            vocabulary.word(), sourceLanguage, targetLanguage,
-                            cause.getMessage()));
+                            vocabulary.word(), sourceLanguage, targetLanguage, cause.getMessage()));
                     // rethrow the real cause (google translator or web client exception after
                     // exhausted retries) - returning null here would NPE downstream
                     throw cause instanceof RuntimeException re
@@ -151,8 +148,7 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
                   }
                   var cause = ex.getCause();
                   if (cause instanceof FreeDictionaryApiException fdae && fdae.isNotFound()) {
-                    log.info(
-                        "Word '{}' is not found in freedictionaryapi.com", vocabulary.word());
+                    log.info("Word '{}' is not found in freedictionaryapi.com", vocabulary.word());
                     return FreeDictionaryWord.emptyWord();
                   }
                   if (cause instanceof FreeDictionaryApiException
@@ -189,7 +185,8 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
                     vocabulary.word());
                 return Optional.<AnkiData>empty();
               }
-              return Optional.of(ankiDataFabric.createAnkiData(vocabulary, gtResult, daResult, fdResult));
+              return Optional.of(
+                  ankiDataFabric.createAnkiData(vocabulary, gtResult, daResult, fdResult));
             })
         .join();
   }
@@ -202,8 +199,7 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
     var noDictionaryApiData =
         daResult == null
             || daResult.stream()
-                .allMatch(
-                    w -> w == null || w.getMeanings() == null || w.getMeanings().isEmpty());
+                .allMatch(w -> w == null || w.getMeanings() == null || w.getMeanings().isEmpty());
     var noFreeDictionaryData =
         fdResult == null || fdResult.getEntries() == null || fdResult.getEntries().isEmpty();
     return noTranslation && noDictionaryApiData && noFreeDictionaryData;

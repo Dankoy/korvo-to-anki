@@ -396,7 +396,8 @@ class AnkiConverterServiceCompletableFutureTest {
         .createAnkiData(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
   }
 
-  @DisplayName("convert returns card when google translate has no translation but dictionary has the word")
+  @DisplayName(
+      "convert returns card when google translate has no translation but dictionary has the word")
   @Test
   void convertNoTranslationButDictionaryHasWordReturnsCard() {
 
@@ -449,8 +450,7 @@ class AnkiConverterServiceCompletableFutureTest {
         .willThrow(exception);
 
     org.assertj.core.api.Assertions.assertThatThrownBy(
-            () ->
-                ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options))
+            () -> ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options))
         .hasStackTraceContaining("Failed to resolve 'translate.googleapis.com'")
         .isNotInstanceOf(NullPointerException.class);
   }
