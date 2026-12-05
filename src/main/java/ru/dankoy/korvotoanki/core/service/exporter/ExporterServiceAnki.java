@@ -83,7 +83,7 @@ public class ExporterServiceAnki implements ExporterService {
         }
 
         var ankiData = ankiConverterService.convert(v, sourceLanguage, targetLanguage, options);
-        ankiDataList.add(ankiData);
+        ankiData.ifPresent(ankiDataList::add);
 
         counter++;
       }

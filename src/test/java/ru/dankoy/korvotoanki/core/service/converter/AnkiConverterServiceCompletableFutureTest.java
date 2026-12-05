@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -87,7 +89,7 @@ class AnkiConverterServiceCompletableFutureTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -120,7 +122,7 @@ class AnkiConverterServiceCompletableFutureTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -153,7 +155,7 @@ class AnkiConverterServiceCompletableFutureTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -187,7 +189,7 @@ class AnkiConverterServiceCompletableFutureTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -223,7 +225,7 @@ class AnkiConverterServiceCompletableFutureTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -260,7 +262,7 @@ class AnkiConverterServiceCompletableFutureTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -295,7 +297,7 @@ class AnkiConverterServiceCompletableFutureTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -328,7 +330,7 @@ class AnkiConverterServiceCompletableFutureTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(freeDictionaryService, times(1)).define(vocabulary.word(), sourceLanguage);
     Mockito.verify(ankiDataFabric, times(1))
@@ -358,12 +360,99 @@ class AnkiConverterServiceCompletableFutureTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(freeDictionaryService, times(0))
         .define(Mockito.anyString(), Mockito.anyString());
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
+  }
+
+  @DisplayName("convert returns empty optional when no source has data")
+  @Test
+  void convertNoDataInAnySourceReturnsEmpty() {
+
+    var sourceLanguage = "en";
+    var targetLanguage = "whatever";
+    List<String> options = Stream.of("t", "md", "at", "rm").toList();
+
+    var vocabulary = getOneVocab();
+    var emptyGtResult = new GoogleTranslation("transcription");
+
+    given(externalApiProperties.isDictionaryApiEnabled()).willReturn(true);
+    given(externalApiProperties.isFreeDictionaryApiEnabled()).willReturn(true);
+    given(dictionaryService.define(vocabulary.word()))
+        .willReturn(Collections.singletonList(Word.emptyWord()));
+    given(freeDictionaryService.define(vocabulary.word(), sourceLanguage))
+        .willReturn(FreeDictionaryWord.emptyWord());
+    given(googleTranslator.translate(vocabulary.word(), targetLanguage, sourceLanguage, options))
+        .willReturn(emptyGtResult);
+
+    var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
+
+    assertThat(actual).isEmpty();
+
+    Mockito.verify(ankiDataFabric, times(0))
+        .createAnkiData(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any());
+  }
+
+  @DisplayName(
+      "convert returns card when google translate has no translation but dictionary has the word")
+  @Test
+  void convertNoTranslationButDictionaryHasWordReturnsCard() {
+
+    var sourceLanguage = "en";
+    var targetLanguage = "whatever";
+    List<String> options = Stream.of("t", "md", "at", "rm").toList();
+
+    List<Word> daResult = getWords(false);
+    var vocabulary = getOneVocab();
+    var emptyGtResult = new GoogleTranslation("transcription");
+    var ankiData = getOneFromGoogleTranslate(vocabulary, emptyGtResult);
+
+    given(externalApiProperties.isDictionaryApiEnabled()).willReturn(true);
+    given(dictionaryService.define(vocabulary.word())).willReturn(daResult);
+    given(googleTranslator.translate(vocabulary.word(), targetLanguage, sourceLanguage, options))
+        .willReturn(emptyGtResult);
+    given(
+            ankiDataFabric.createAnkiData(
+                vocabulary, emptyGtResult, daResult, FreeDictionaryWord.emptyWord()))
+        .willReturn(ankiData);
+
+    var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
+
+    assertThat(actual).contains(ankiData);
+
+    Mockito.verify(ankiDataFabric, times(1))
+        .createAnkiData(vocabulary, emptyGtResult, daResult, FreeDictionaryWord.emptyWord());
+  }
+
+  @DisplayName("convert propagates google translate web client exception instead of npe")
+  @Test
+  void convertGoogleTranslateRequestExceptionPropagates() {
+
+    var sourceLanguage = "en";
+    var targetLanguage = "whatever";
+    List<String> options = Stream.of("t").toList();
+    var vocabulary = getOneVocab();
+
+    given(externalApiProperties.isDictionaryApiEnabled()).willReturn(true);
+    given(dictionaryService.define(vocabulary.word()))
+        .willReturn(Collections.singletonList(Word.emptyWord()));
+
+    var exception =
+        new WebClientRequestException(
+            new RuntimeException("Failed to resolve 'translate.googleapis.com'"),
+            HttpMethod.GET,
+            java.net.URI.create("http://localhost"),
+            HttpHeaders.EMPTY);
+    given(googleTranslator.translate(vocabulary.word(), targetLanguage, sourceLanguage, options))
+        .willThrow(exception);
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () -> ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options))
+        .hasStackTraceContaining("Failed to resolve 'translate.googleapis.com'")
+        .isNotInstanceOf(NullPointerException.class);
   }
 
   private AnkiData getOneFromGoogleTranslate(Vocabulary vocabulary, GoogleTranslation gtResult) {

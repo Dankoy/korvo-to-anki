@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -91,7 +92,7 @@ class ExporterServiceAnkiAsyncTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     given(vocabularyService.getAll()).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(vocabularies);
     given(templateCreatorService.create(any())).willReturn(templ);
@@ -121,7 +122,7 @@ class ExporterServiceAnkiAsyncTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     var titles = List.of(new Title(1L, "Title1", 1L));
     given(titleService.getAllByNames(books)).willReturn(titles);
     given(vocabularyService.getByTitles(titles)).willReturn(vocabularies);
@@ -154,7 +155,7 @@ class ExporterServiceAnkiAsyncTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     given(vocabularyService.getAll()).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(Collections.emptyList());
     given(templateCreatorService.create(any())).willReturn(templ);
@@ -184,7 +185,7 @@ class ExporterServiceAnkiAsyncTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     given(vocabularyService.getAll()).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(Collections.emptyList());
     given(templateCreatorService.create(any())).willReturn(templ);
@@ -214,7 +215,7 @@ class ExporterServiceAnkiAsyncTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     given(vocabularyService.getAll()).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(vocabularies);
     given(templateCreatorService.create(any())).willReturn(templ);
@@ -244,7 +245,7 @@ class ExporterServiceAnkiAsyncTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     given(vocabularyService.getAll()).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(vocabularies);
     given(templateCreatorService.create(any())).willReturn(templ);

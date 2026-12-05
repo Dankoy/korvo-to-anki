@@ -24,6 +24,8 @@ import ru.dankoy.korvotoanki.core.exceptions.TooManyRequestsException;
 @Service
 public class FreeDictionaryServiceWebClient implements FreeDictionaryService {
 
+  private static final int MAX_ERROR_BODY_LENGTH = 200;
+
   private final WebClient webClient;
 
   private final FreeDictionaryApiProperties freeDictionaryApiProperties;
@@ -64,6 +66,16 @@ public class FreeDictionaryServiceWebClient implements FreeDictionaryService {
   private Mono<? extends Throwable> handleAnyResponseError(ClientResponse clientResponse) {
     return clientResponse
         .bodyToMono(String.class)
-        .flatMap(body -> Mono.error(new FreeDictionaryApiException(body)));
+        .defaultIfEmpty("")
+        .flatMap(
+            body ->
+                Mono.error(
+                    new FreeDictionaryApiException(clientResponse.statusCode(), abbreviate(body))));
+  }
+
+  private static String abbreviate(String body) {
+    return body.length() <= MAX_ERROR_BODY_LENGTH
+        ? body
+        : body.substring(0, MAX_ERROR_BODY_LENGTH) + "...";
   }
 }

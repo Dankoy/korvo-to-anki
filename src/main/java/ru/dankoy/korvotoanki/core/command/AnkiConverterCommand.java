@@ -78,6 +78,8 @@ public class AnkiConverterCommand {
     var ankiData =
         ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, optionsList);
 
-    return objectMapperService.convertToString(ankiData);
+    return ankiData
+        .map(objectMapperService::convertToString)
+        .orElseGet(() -> "No data found for '" + text + "' in any source");
   }
 }

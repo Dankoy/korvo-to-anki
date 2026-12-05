@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -106,7 +107,7 @@ class ExporterServiceAnkiVirtualThreadsCFTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     given(vocabularyService.getAll()).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(vocabularies);
     given(templateCreatorService.create(any())).willReturn(templ);
@@ -139,7 +140,7 @@ class ExporterServiceAnkiVirtualThreadsCFTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     given(titleService.getAllByNames(books)).willReturn(titles);
     given(vocabularyService.getByTitles(titles)).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(vocabularies);
@@ -173,7 +174,7 @@ class ExporterServiceAnkiVirtualThreadsCFTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     given(vocabularyService.getAll()).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(Collections.emptyList());
     given(templateCreatorService.create(any())).willReturn(templ);
@@ -202,7 +203,7 @@ class ExporterServiceAnkiVirtualThreadsCFTest {
     var ankiData = getOneFromGoogleTranslate(vocabularies.get(0), getOneGt());
 
     given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
-        .willReturn(ankiData);
+        .willReturn(Optional.of(ankiData));
     given(vocabularyService.getAll()).willReturn(vocabularies);
     given(stateService.filterState(vocabularies)).willReturn(vocabularies);
     given(templateCreatorService.create(any())).willReturn(templ);
@@ -229,6 +230,67 @@ class ExporterServiceAnkiVirtualThreadsCFTest {
     assertThat(Collections.frequency(messages, "processed - 60")).isEqualTo(2);
     assertThat(Collections.frequency(messages, "processed - 90")).isEqualTo(2);
     assertThat(messages).doesNotContain("processed - 120", "processed - 150");
+  }
+
+  @DisplayName("failed word doesn't abort the export and is left out of the state")
+  @Test
+  void exportFailedWordDoesNotAbortExport() {
+
+    var templ = "templ";
+    var title = new Title(1L, "Title1", 1L);
+    var failedVocabulary =
+        new Vocabulary("failed", title, 1695239837, 1695239837, 1695240137, 0, null, null, 0);
+    var successfulVocabulary =
+        new Vocabulary("success", title, 1695239837, 1695239837, 1695240137, 0, null, null, 0);
+    List<Vocabulary> vocabularies = List.of(failedVocabulary, successfulVocabulary);
+    var sourceLanguage = "en";
+    var targetLanguage = "ru";
+    List<String> options = Stream.of("t").toList();
+
+    var ankiData = getOneFromGoogleTranslate(successfulVocabulary, getOneGt());
+
+    given(
+            ankiConverterService.convert(
+                eq(failedVocabulary), eq(sourceLanguage), eq(targetLanguage), eq(options)))
+        .willThrow(new RuntimeException("google is throttling"));
+    given(
+            ankiConverterService.convert(
+                eq(successfulVocabulary), eq(sourceLanguage), eq(targetLanguage), eq(options)))
+        .willReturn(Optional.of(ankiData));
+    given(vocabularyService.getAll()).willReturn(vocabularies);
+    given(stateService.filterState(vocabularies)).willReturn(vocabularies);
+    given(templateCreatorService.create(any())).willReturn(templ);
+    doNothing().when(ioService).print(any());
+    given(ioServiceFileFactory.apply(anyString())).willReturn(ioService);
+    given(filesProperties.getExportFileName()).willReturn("name");
+
+    exporterServiceAnkiVTCF.export(sourceLanguage, targetLanguage, options, List.of());
+
+    // the successful word is exported and saved to the state, the failed one is not
+    Mockito.verify(ioService, times(1)).print(any());
+    Mockito.verify(stateService, times(1)).saveState(List.of(successfulVocabulary));
+  }
+
+  @DisplayName("skipped word is saved to the state but no file is printed")
+  @Test
+  void exportSkippedWordSavedToStateButNotPrinted() {
+
+    List<Vocabulary> vocabularies = correctVocabularies();
+    var sourceLanguage = "en";
+    var targetLanguage = "ru";
+    List<String> options = Stream.of("t").toList();
+
+    given(ankiConverterService.convert(any(), eq(sourceLanguage), eq(targetLanguage), eq(options)))
+        .willReturn(Optional.empty());
+    given(vocabularyService.getAll()).willReturn(vocabularies);
+    given(stateService.filterState(vocabularies)).willReturn(vocabularies);
+
+    exporterServiceAnkiVTCF.export(sourceLanguage, targetLanguage, options, List.of());
+
+    // nothing to print, but the skipped word is saved to the state to not be re-fetched
+    Mockito.verify(templateCreatorService, times(0)).create(any());
+    Mockito.verify(ioService, times(0)).print(any());
+    Mockito.verify(stateService, times(1)).saveState(vocabularies);
   }
 
   private List<Vocabulary> correctVocabularies() {

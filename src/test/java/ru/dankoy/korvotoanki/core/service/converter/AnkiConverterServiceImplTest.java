@@ -82,7 +82,7 @@ class AnkiConverterServiceImplTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -115,7 +115,7 @@ class AnkiConverterServiceImplTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -148,7 +148,7 @@ class AnkiConverterServiceImplTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -182,7 +182,7 @@ class AnkiConverterServiceImplTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, gtResult, daResult, FreeDictionaryWord.emptyWord());
@@ -215,7 +215,7 @@ class AnkiConverterServiceImplTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(freeDictionaryService, times(1)).define(vocabulary.word(), sourceLanguage);
     Mockito.verify(ankiDataFabric, times(1))
@@ -245,7 +245,7 @@ class AnkiConverterServiceImplTest {
 
     var actual = ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
 
-    assertThat(actual).isEqualTo(ankiData);
+    assertThat(actual).contains(ankiData);
 
     Mockito.verify(freeDictionaryService, times(0))
         .define(Mockito.anyString(), Mockito.anyString());
