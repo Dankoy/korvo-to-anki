@@ -1,8 +1,10 @@
 package ru.dankoy.korvotoanki.core.service.converter;
 
+import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,7 @@ import ru.dankoy.korvotoanki.core.domain.Vocabulary;
 import ru.dankoy.korvotoanki.core.domain.anki.AnkiData;
 import ru.dankoy.korvotoanki.core.domain.dictionaryapi.Word;
 import ru.dankoy.korvotoanki.core.domain.freedic.FreeDictionaryWord;
+import ru.dankoy.korvotoanki.core.domain.googletranslation.GoogleTranslation;
 import ru.dankoy.korvotoanki.core.exceptions.DictionaryApiException;
 import ru.dankoy.korvotoanki.core.exceptions.FreeDictionaryApiException;
 import ru.dankoy.korvotoanki.core.exceptions.GoogleTranslatorException;
@@ -47,7 +50,7 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
   // exist in the deprecated ok-http mode
   private final ObjectProvider<FreeDictionaryService> freeDictionaryServiceProvider;
 
-  public AnkiData convert(
+  public Optional<AnkiData> convert(
       Vocabulary vocabulary, String sourceLanguage, String targetLanguage, List<String> options) {
 
     var isDictionaryApiEnabled = externalApiProperties.isDictionaryApiEnabled();
@@ -75,15 +78,24 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
                       .addArgument(vocabulary.word())
                       .addArgument(ex)
                       .log();
-                  if (ex != null
-                      && (ex.getCause() instanceof DictionaryApiException
-                          || ex.getCause() instanceof WebClientResponseException
-                          || ex.getCause() instanceof WebClientRequestException)) {
+                  if (ex == null) {
+                    return result;
+                  }
+                  var cause = ex.getCause();
+                  if (cause instanceof DictionaryApiException dae && dae.isNotFound()) {
+                    log.info(
+                        "Word '{}' is not found in dictionaryapi.dev", vocabulary.word());
+                    return Collections.singletonList(Word.emptyWord());
+                  }
+                  if (cause instanceof DictionaryApiException
+                      || cause instanceof RequestNotPermitted
+                      || cause instanceof WebClientResponseException
+                      || cause instanceof WebClientRequestException) {
                     log.warn(
                         String.format(
                             "Couldn't get definition from dictionaryapi.dev for '%s' with cause"
                                 + " '%s'. Fallback to empty word.",
-                            vocabulary.word(), ex.getCause().getMessage()));
+                            vocabulary.word(), cause.getMessage()));
                     return Collections.singletonList(Word.emptyWord());
                   }
                   return result;
@@ -127,16 +139,25 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
                       .addArgument(vocabulary.word())
                       .addArgument(ex)
                       .log();
-                  if (ex != null
-                      && (ex.getCause() instanceof FreeDictionaryApiException
-                          || ex.getCause() instanceof DictionaryApiException
-                          || ex.getCause() instanceof WebClientResponseException
-                          || ex.getCause() instanceof WebClientRequestException)) {
+                  if (ex == null) {
+                    return result;
+                  }
+                  var cause = ex.getCause();
+                  if (cause instanceof FreeDictionaryApiException fdae && fdae.isNotFound()) {
+                    log.info(
+                        "Word '{}' is not found in freedictionaryapi.com", vocabulary.word());
+                    return FreeDictionaryWord.emptyWord();
+                  }
+                  if (cause instanceof FreeDictionaryApiException
+                      || cause instanceof DictionaryApiException
+                      || cause instanceof RequestNotPermitted
+                      || cause instanceof WebClientResponseException
+                      || cause instanceof WebClientRequestException) {
                     log.warn(
                         String.format(
                             "Couldn't get definition from freedictionaryapi.com for '%s' with cause"
                                 + " '%s'. Fallback to empty word.",
-                            vocabulary.word(), ex.getCause().getMessage()));
+                            vocabulary.word(), cause.getMessage()));
                     return FreeDictionaryWord.emptyWord();
                   }
                   return result;
@@ -152,8 +173,32 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
                         "Google translate found possible mistake for '%s'. Maybe you meant '%s'",
                         vocabulary.word(), gtResult.getPossibleMistake()));
               }
-              return ankiDataFabric.createAnkiData(vocabulary, gtResult, cf1.join(), cf3.join());
+              var daResult = cf1.join();
+              var fdResult = cf3.join();
+              if (isNoData(gtResult, daResult, fdResult)) {
+                log.info(
+                    "Skipped '{}' - no data in any source (google translate has no translation"
+                        + " and dictionaries have no entry)",
+                    vocabulary.word());
+                return Optional.<AnkiData>empty();
+              }
+              return Optional.of(ankiDataFabric.createAnkiData(vocabulary, gtResult, daResult, fdResult));
             })
         .join();
+  }
+
+  // garbage tokens (ocr junk, typos) are not present in any source, while a real but rare word
+  // missing in google translate is still present in at least one dictionary
+  private boolean isNoData(
+      GoogleTranslation gtResult, List<Word> daResult, FreeDictionaryWord fdResult) {
+    var noTranslation = gtResult.getTranslations().isEmpty();
+    var noDictionaryApiData =
+        daResult == null
+            || daResult.stream()
+                .allMatch(
+                    w -> w == null || w.getMeanings() == null || w.getMeanings().isEmpty());
+    var noFreeDictionaryData =
+        fdResult == null || fdResult.getEntries() == null || fdResult.getEntries().isEmpty();
+    return noTranslation && noDictionaryApiData && noFreeDictionaryData;
   }
 }

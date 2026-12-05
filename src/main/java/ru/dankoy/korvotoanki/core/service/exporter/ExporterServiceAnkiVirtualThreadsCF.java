@@ -2,6 +2,7 @@ package ru.dankoy.korvotoanki.core.service.exporter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -58,7 +59,7 @@ public class ExporterServiceAnkiVirtualThreadsCF implements ExporterService {
 
       CompletableFuture<Void> concurrentExportAllOf = null;
 
-      List<CompletableFuture<AnkiData>> completableFutures = new ArrayList<>();
+      List<CompletableFuture<Optional<AnkiData>>> completableFutures = new ArrayList<>();
 
       for (Vocabulary vocabulary : filtered) {
 
@@ -70,7 +71,7 @@ public class ExporterServiceAnkiVirtualThreadsCF implements ExporterService {
                     (res, ex) -> {
                       if (ex == null) {
 
-                        ankiDataList.add(res);
+                        res.ifPresent(ankiDataList::add);
                         var i = atomicInteger.getAndIncrement();
                         if (i != 0 && i % STEP_SIZE == 0) {
                           log.info("processed - {}", i);
@@ -116,14 +117,21 @@ public class ExporterServiceAnkiVirtualThreadsCF implements ExporterService {
     }
   }
 
-  private AnkiData asyncFunc(
+  private Optional<AnkiData> asyncFunc(
       Vocabulary vocabulary, String sourceLanguage, String targetLanguage, List<String> options) {
     var ankiData =
         ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options);
-    log.info(
-        "Thread {} obtained new anki for word {}",
-        Thread.currentThread().toString(),
-        ankiData.getWord());
+    ankiData.ifPresentOrElse(
+        data ->
+            log.info(
+                "Thread {} obtained new anki for word {}",
+                Thread.currentThread().toString(),
+                data.getWord()),
+        () ->
+            log.info(
+                "Thread {} skipped word {} - no data in any source",
+                Thread.currentThread().toString(),
+                vocabulary.word()));
     return ankiData;
   }
 }

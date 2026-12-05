@@ -122,11 +122,19 @@ public class ExporterServiceAnkiCompletableFuture implements ExporterService {
         log.info("processed - {}", i);
       }
       var ankiData = ankiConverterService.convert(v, sourceLanguage, targetLanguage, options);
-      log.info(
-          "Thread {} obtained new anki for word {}",
-          Thread.currentThread().getName(),
-          ankiData.getWord());
-      ankiDataList.add(ankiData);
+      ankiData.ifPresentOrElse(
+          data -> {
+            log.info(
+                "Thread {} obtained new anki for word {}",
+                Thread.currentThread().getName(),
+                data.getWord());
+            ankiDataList.add(data);
+          },
+          () ->
+              log.info(
+                  "Thread {} skipped word {} - no data in any source",
+                  Thread.currentThread().getName(),
+                  v.word()));
     }
   }
 }
