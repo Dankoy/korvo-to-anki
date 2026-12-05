@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -110,12 +111,18 @@ public class AnkiConverterServiceCompletableFuture implements AnkiConverterServi
             .handle(
                 (result, ex) -> {
                   // it wraps exceptions in CompletionException
-                  if (ex != null && ex.getCause() instanceof GoogleTranslatorException gte) {
+                  if (ex != null) {
+                    var cause = Objects.nonNull(ex.getCause()) ? ex.getCause() : ex;
                     log.error(
                         String.format(
                             "Couldn't translate '%s' from %s to %s - %s",
-                            vocabulary.word(), sourceLanguage, targetLanguage, ex.getMessage()));
-                    throw gte;
+                            vocabulary.word(), sourceLanguage, targetLanguage,
+                            cause.getMessage()));
+                    // rethrow the real cause (google translator or web client exception after
+                    // exhausted retries) - returning null here would NPE downstream
+                    throw cause instanceof RuntimeException re
+                        ? re
+                        : new CompletionException(cause);
                   }
                   return result;
                 });

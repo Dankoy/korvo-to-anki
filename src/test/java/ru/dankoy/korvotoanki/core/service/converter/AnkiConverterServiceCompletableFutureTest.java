@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.reactive.function.client.WebClientRequestException;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
@@ -422,6 +424,35 @@ class AnkiConverterServiceCompletableFutureTest {
 
     Mockito.verify(ankiDataFabric, times(1))
         .createAnkiData(vocabulary, emptyGtResult, daResult, FreeDictionaryWord.emptyWord());
+  }
+
+  @DisplayName("convert propagates google translate web client exception instead of npe")
+  @Test
+  void convertGoogleTranslateRequestExceptionPropagates() {
+
+    var sourceLanguage = "en";
+    var targetLanguage = "whatever";
+    List<String> options = Stream.of("t").toList();
+    var vocabulary = getOneVocab();
+
+    given(externalApiProperties.isDictionaryApiEnabled()).willReturn(true);
+    given(dictionaryService.define(vocabulary.word()))
+        .willReturn(Collections.singletonList(Word.emptyWord()));
+
+    var exception =
+        new WebClientRequestException(
+            new RuntimeException("Failed to resolve 'translate.googleapis.com'"),
+            HttpMethod.GET,
+            java.net.URI.create("http://localhost"),
+            HttpHeaders.EMPTY);
+    given(googleTranslator.translate(vocabulary.word(), targetLanguage, sourceLanguage, options))
+        .willThrow(exception);
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(
+            () ->
+                ankiConverterService.convert(vocabulary, sourceLanguage, targetLanguage, options))
+        .hasStackTraceContaining("Failed to resolve 'translate.googleapis.com'")
+        .isNotInstanceOf(NullPointerException.class);
   }
 
   private AnkiData getOneFromGoogleTranslate(Vocabulary vocabulary, GoogleTranslation gtResult) {
