@@ -113,7 +113,9 @@ class GoogleTranslatorWebClientTest {
     var list = List.of("option1");
 
     assertThatThrownBy(() -> googleTranslatorWebClient.translate("text", "en", "ru", list))
-        .isInstanceOf(GoogleTranslatorException.class);
+        .isInstanceOf(GoogleTranslatorException.class)
+        .hasMessageContaining("400")
+        .hasMessageContaining("Some error");
 
     RecordedRequest recordedRequest = server.takeRequest();
 

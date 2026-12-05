@@ -24,6 +24,8 @@ import ru.dankoy.korvotoanki.core.service.googletrans.parser.GoogleTranslatorPar
 @Service
 public class GoogleTranslatorWebClient implements GoogleTranslator {
 
+  private static final int MAX_ERROR_BODY_LENGTH = 200;
+
   private final WebClient webClient;
 
   private final GoogleTranslatorProperties googleTranslatorProperties;
@@ -86,10 +88,19 @@ public class GoogleTranslatorWebClient implements GoogleTranslator {
   private Mono<? extends Throwable> handleAnyResponseError(ClientResponse clientResponse) {
     return clientResponse
         .bodyToMono(String.class)
+        .defaultIfEmpty("")
         .flatMap(
             body ->
                 Mono.error(
                     new GoogleTranslatorException(
-                        "Response is not successful", new RuntimeException(body))));
+                        String.format(
+                            "Response is not successful: status %s, body: %s",
+                            clientResponse.statusCode(), abbreviate(body)))));
+  }
+
+  private static String abbreviate(String body) {
+    return body.length() <= MAX_ERROR_BODY_LENGTH
+        ? body
+        : body.substring(0, MAX_ERROR_BODY_LENGTH) + "...";
   }
 }
