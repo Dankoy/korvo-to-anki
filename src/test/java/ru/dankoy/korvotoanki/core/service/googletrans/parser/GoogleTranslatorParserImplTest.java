@@ -171,6 +171,18 @@ class GoogleTranslatorParserImplTest {
     assertThat(result.getPossibleMistake()).isEqualTo("put off");
   }
 
+  @DisplayName("possible mistake is cleaned from html entities")
+  @Test
+  void parsePossibleMistakeWithHtmlEntitiesIsCleaned() {
+
+    // real shape from the log: apostrophe arrives as an html entity
+    var result =
+        parser.parse(
+            "[[[\"wont\",\"wont\",null,null,10]],null,\"en\",null,null,null,null,\"<b><i>won&#39;t</i></b>\"]");
+
+    assertThat(result.getPossibleMistake()).isEqualTo("won't");
+  }
+
   @DisplayName("parse examples wrapped in outer list like in real response")
   @Test
   void parseExamplesRealShape() {
