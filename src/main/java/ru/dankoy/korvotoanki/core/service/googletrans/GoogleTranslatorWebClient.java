@@ -1,6 +1,7 @@
 package ru.dankoy.korvotoanki.core.service.googletrans;
 
 import io.github.resilience4j.retry.annotation.Retry;
+import java.net.URI;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -72,7 +73,7 @@ public class GoogleTranslatorWebClient implements GoogleTranslator {
 
     return webClient
         .get()
-        .uri(url)
+        .uri(URI.create(url))
         .retrieve()
         .onStatus(HttpStatusCode::isError, this::handleAnyResponseError)
         .bodyToMono(String.class)

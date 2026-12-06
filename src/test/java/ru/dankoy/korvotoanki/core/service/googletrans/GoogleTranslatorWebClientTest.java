@@ -185,6 +185,22 @@ class GoogleTranslatorWebClientTest {
     assertEquals(EXPECTED_PATH, recordedRequest.getPath());
   }
 
+  @DisplayName("non-ascii word is encoded exactly once, not double-encoded")
+  @Test
+  void testNonAsciiWordIsNotDoubleEncoded() throws InterruptedException {
+
+    server.enqueue(
+        new MockResponse().setBody("Some response").addHeader("Content-Type", "application/json"));
+
+    googleTranslatorWebClient.translate("頑張る", "en", "ja", List.of("option1"));
+
+    RecordedRequest recordedRequest = server.takeRequest();
+
+    // percent-encoded once: %E9%A0%91..., double encoding would give %25E9%25A0...
+    assertThat(recordedRequest.getPath()).contains("q=%E9%A0%91%E5%BC%B5%E3%82%8B");
+    assertThat(recordedRequest.getPath()).doesNotContain("%25");
+  }
+
   private GoogleTranslation createGoogleTranslation() {
     return new GoogleTranslation("Hello, world!");
   }

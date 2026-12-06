@@ -2,6 +2,7 @@ package ru.dankoy.korvotoanki.core.service.dictionaryapi;
 
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.github.resilience4j.retry.annotation.Retry;
+import java.net.URI;
 import java.util.List;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
@@ -45,7 +46,7 @@ public class DictionaryServiceWebClient implements DictionaryService {
 
     return webClient
         .get()
-        .uri(url)
+        .uri(URI.create(url))
         .retrieve()
         .onRawStatus(status -> status == 429, this::handleTooManyRequestsError)
         .onStatus(HttpStatusCode::isError, this::handleAnyResponseError)
