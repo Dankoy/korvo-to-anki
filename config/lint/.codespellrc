@@ -1,2 +1,4 @@
 [codespell]
-ignore-words-list = getOe,AfterAll,therefrom
+# "wont" is a real english word and is used on purpose in tests: google translate
+# qca suggestions are tested with the exact misspelled words from production logs
+ignore-words-list = wont

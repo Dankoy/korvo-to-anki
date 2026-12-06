@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 import ru.dankoy.korvotoanki.core.domain.googletranslation.Definition;
 import ru.dankoy.korvotoanki.core.domain.googletranslation.GoogleTranslation;
 import ru.dankoy.korvotoanki.core.domain.googletranslation.Synonym;
@@ -185,18 +186,28 @@ public class GoogleTranslatorParserImpl implements GoogleTranslatorParser {
 
     if (exists(possibleMistakes)) {
       if (possibleMistakes.isString()) {
-        return possibleMistakes.asString();
+        return cleanPossibleMistake(possibleMistakes.asString());
       }
       if (possibleMistakes.isArray()) {
         for (JsonNode pm : possibleMistakes) {
           if (pm.isString()) {
-            return pm.asString();
+            return cleanPossibleMistake(pm.asString());
           }
         }
       }
     }
 
     return null;
+  }
+
+  // the suggestion arrives with html highlighting tags, html entities (won&#39;t) and
+  // url-encoded spaces, and the highlighting can split an encoded space in half:
+  // "put%<b><i>20 off</i></b>"
+  private String cleanPossibleMistake(String raw) {
+    return HtmlUtils.htmlUnescape(raw.replaceAll("<[^>]*>", ""))
+        .replace("%20", " ")
+        .replaceAll("\\s+", " ")
+        .trim();
   }
 
   private boolean exists(JsonNode node) {

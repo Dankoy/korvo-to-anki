@@ -101,7 +101,8 @@ public class AnkiConverterServiceImpl implements AnkiConverterService {
     var gtResult =
         googleTranslator.translate(vocabulary.word(), targetLanguage, sourceLanguage, options);
 
-    if (Objects.nonNull(gtResult.getPossibleMistake())) {
+    if (Objects.nonNull(gtResult.getPossibleMistake())
+        && !gtResult.getPossibleMistake().equalsIgnoreCase(vocabulary.word())) {
       log.info(
           String.format(
               "Google translate found possible mistake for '%s'. Maybe you meant '%s'",
