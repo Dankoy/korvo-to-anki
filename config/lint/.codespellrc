@@ -1,4 +1,5 @@
 [codespell]
 # "wont" is a real english word and is used on purpose in tests: google translate
-# qca suggestions are tested with the exact misspelled words from production logs
-ignore-words-list = wont
+# qca suggestions are tested with the exact misspelled words from production logs.
+# "getOe" is the getter of the google translate "oe" (output encoding) param.
+ignore-words-list = wont,getoe
