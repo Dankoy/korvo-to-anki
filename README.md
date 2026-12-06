@@ -120,6 +120,14 @@ The export is stored next to the jar as **export-korvo-to-anki-TIMESTAMP.txt**.
 The app also creates **korvo-to-anki-state.sqlite3** with the words already exported; on the next
 run those words are filtered out, so repeated exports only contain new words.
 
+A failure of a single word doesn't abort the export: at the end the app logs a summary
+(`Exported: N, skipped: K, failed: M`) with the word lists. Failed words (e.g. a transient
+google translate error after all retries) are not saved to the state, so the next run picks
+them up. Words with no data in any enabled source (google translate has no translation and
+all enabled dictionaries have no entry - usually ocr junk or typos) are skipped and saved to
+the state, so they are not re-fetched on every run. A legitimate "word not found" (404) from
+a dictionary is not an error: the card is built from the remaining sources.
+
 When imported into Anki, a deck `korvo-to-anki` is created with a subdeck per book. Every card gets
 tags for its parts of speech (noun, verb, ...) and the book title. Duplicates are checked by Anki
 on import.
@@ -213,7 +221,7 @@ remote rate limit:
 |-----|---------------|
 | dictionaryapi.dev | 5 requests / 5 seconds |
 | freedictionaryapi.com | 15 requests / 60 seconds (api cap: 1,000 requests / hour per IP) |
-| google translate | no limiter, 3 retries with 1s wait on transient failures |
+| google translate | no limiter, 5 attempts with exponential backoff (5s, 10s, 20s, 40s) on transient failures |
 
 The bottleneck of a big export is freedictionaryapi: 900 words per hour max. Rough estimates:
 a 300-word book takes ~30 minutes, 4,000 words - around 4.5 hours.
