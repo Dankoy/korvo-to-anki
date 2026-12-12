@@ -89,7 +89,10 @@ public class GoogleTranslatorParserImpl implements GoogleTranslatorParser {
             if (!exists(d) || !exists(d.get(0)) || !exists(d.get(1))) {
               return;
             }
-            var type = d.get(0).asString();
+            var rawType = d.get(0).asString();
+            // google may send a real sense with a blank category (e.g. "a" = acceleration, symbol
+            // senses), normalize it so it can be tagged instead of producing an empty tag
+            final String type = rawType.isBlank() ? "other" : rawType;
             d.get(1)
                 .forEach(
                     def -> {
@@ -126,7 +129,8 @@ public class GoogleTranslatorParserImpl implements GoogleTranslatorParser {
             if (!exists(s) || !exists(s.get(0)) || !exists(s.get(1))) {
               return;
             }
-            var type = s.get(0).asString();
+            var rawType = s.get(0).asString();
+            final String type = rawType.isBlank() ? "other" : rawType;
             s.get(1)
                 .forEach(
                     group -> {
